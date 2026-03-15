@@ -1,36 +1,76 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+AI Travel Planner – Next.js + Gemini
+====================================
 
-## Getting Started
+A simple, beginner-friendly AI travel planner built with **Next.js (App Router)**, **Tailwind CSS**, and **Gemini**.  
+Users enter basic trip details and get a structured, day-by-day itinerary rendered as clean UI cards.
 
-First, run the development server:
+## Tech stack
+
+- **Frontend**: Next.js (App Router, TypeScript), Tailwind CSS
+- **Backend**: Next.js API route
+- **AI**: Google Gemini (`@google/generative-ai`) with structured JSON responses
+
+## Setup
+
+1. **Install dependencies**
+
+```bash
+npm install
+```
+
+2. **Create environment file**
+
+Create a `.env.local` file in the project root:
+
+```bash
+GEMINI_API_KEY=your_gemini_api_key_here
+```
+
+You can get an API key from the Google AI Studio dashboard.
+
+3. **Run the development server**
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Visit `http://localhost:3000` in your browser.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## How it works
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- The **travel form** on the home page collects:
+  - Destination
+  - Starting location
+  - Number of days
+  - Activity preference (Adventure, Sightseeing, Food, Relaxation)
+  - Travel group (Solo, Couple, Family)
+- On **“Generate itinerary”**, the client calls the API route:
+  - `POST /api/itinerary` with the form data
+  - The API:
+    - Uses Gemini with `responseMimeType: "application/json"` and a **response schema** to force structured JSON
+    - Caches responses in a simple in-memory `Map` keyed by the request payload
+    - Returns an `ItineraryResponse` object with:
+      - Trip summary
+      - An array of `daysPlan` entries (day, title, morning, afternoon, evening, food)
+- The frontend displays each day as a **card** with clear sections for morning, afternoon, evening, and food highlight.
 
-## Learn More
+## Features & optimizations
 
-To learn more about Next.js, take a look at the following resources:
+- **Structured JSON** from Gemini via `responseSchema`
+- **Short prompt** focused on only essential trip details
+- **In-memory caching** in the API route to avoid repeated calls for identical requests
+- **Loading states** and disabled button while the itinerary is being generated
+- **Error handling** for:
+  - Missing fields
+  - Invalid day ranges
+  - Missing API key
+  - AI/parsing failures
+- **Responsive design**:
+  - Stacked layout on mobile
+  - Two-column layout (form + itinerary) on larger screens
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Production notes
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- In-memory cache resets on server restart; for production, consider Redis or a database.
+- Guard your `GEMINI_API_KEY` and never expose it on the client.
+- Rate limiting can be added via middleware or a proxy (e.g. edge middleware, external gateway) if needed.
