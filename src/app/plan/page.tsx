@@ -36,14 +36,34 @@ export default function PlanPage() {
   const [destinationSuggestionsOpen, setDestinationSuggestionsOpen] = useState(false);
   const [destinationSuggestionsLoading, setDestinationSuggestionsLoading] = useState(false);
   const destinationDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const destinationQueryRef = useRef<string>("");
+  const suppressNextDestinationFetchRef = useRef<boolean>(false);
   const destinationWrapperRef = useRef<HTMLDivElement>(null);
   const [startingSuggestions, setStartingSuggestions] = useState<{ label: string }[]>([]);
   const [startingSuggestionsOpen, setStartingSuggestionsOpen] = useState(false);
   const [startingSuggestionsLoading, setStartingSuggestionsLoading] = useState(false);
   const startingDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const startingQueryRef = useRef<string>("");
+  const suppressNextStartingFetchRef = useRef<boolean>(false);
   const startingWrapperRef = useRef<HTMLDivElement>(null);
   const [travelHeroUrl, setTravelHeroUrl] = useState<string | null>(null);
   const [travelHeroLoaded, setTravelHeroLoaded] = useState(false);
+
+  const normalizeLabel = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
+
+  const filteredDestinationSuggestions = destinationSuggestions.filter((s) => {
+    return normalizeLabel(s.label) !== normalizeLabel(form.destination);
+  });
+
+  const filteredStartingSuggestions = startingSuggestions.filter((s) => {
+    return normalizeLabel(s.label) !== normalizeLabel(form.startingLocation);
+  });
+
+  const destinationSuggestionsToShow =
+    filteredDestinationSuggestions.length > 0 ? filteredDestinationSuggestions : destinationSuggestions;
+
+  const startingSuggestionsToShow =
+    filteredStartingSuggestions.length > 0 ? filteredStartingSuggestions : startingSuggestions;
 
   const fetchDestinationSuggestions = useCallback((q: string) => {
     if (q.length < 2) {
@@ -56,10 +76,12 @@ export default function PlanPage() {
     fetch(`/api/autocomplete?q=${encodeURIComponent(q)}`)
       .then((r) => r.json())
       .then((data: { suggestions?: { label: string }[] }) => {
+        if (destinationQueryRef.current !== q) return; // ignore stale responses
         setDestinationSuggestions(data.suggestions ?? []);
         setDestinationSuggestionsOpen((data.suggestions?.length ?? 0) > 0);
       })
       .catch(() => {
+        if (destinationQueryRef.current !== q) return; // ignore stale errors
         setDestinationSuggestions([]);
         setDestinationSuggestionsOpen(false);
       })
@@ -77,10 +99,12 @@ export default function PlanPage() {
     fetch(`/api/autocomplete?q=${encodeURIComponent(q)}`)
       .then((r) => r.json())
       .then((data: { suggestions?: { label: string }[] }) => {
+        if (startingQueryRef.current !== q) return; // ignore stale responses
         setStartingSuggestions(data.suggestions ?? []);
         setStartingSuggestionsOpen((data.suggestions?.length ?? 0) > 0);
       })
       .catch(() => {
+        if (startingQueryRef.current !== q) return; // ignore stale errors
         setStartingSuggestions([]);
         setStartingSuggestionsOpen(false);
       })
@@ -89,6 +113,11 @@ export default function PlanPage() {
 
   useEffect(() => {
     const q = form.destination.trim();
+    if (suppressNextDestinationFetchRef.current) {
+      suppressNextDestinationFetchRef.current = false;
+      return;
+    }
+    destinationQueryRef.current = q;
     if (destinationDebounceRef.current) clearTimeout(destinationDebounceRef.current);
     if (q.length < 2) {
       setDestinationSuggestions([]);
@@ -103,6 +132,11 @@ export default function PlanPage() {
 
   useEffect(() => {
     const q = form.startingLocation.trim();
+    if (suppressNextStartingFetchRef.current) {
+      suppressNextStartingFetchRef.current = false;
+      return;
+    }
+    startingQueryRef.current = q;
     if (startingDebounceRef.current) clearTimeout(startingDebounceRef.current);
     if (q.length < 2) {
       setStartingSuggestions([]);
@@ -289,10 +323,10 @@ export default function PlanPage() {
                     >
                       {destinationSuggestionsLoading ? (
                         <li className="px-4 py-3 text-base text-slate-400">Searching…</li>
-                      ) : destinationSuggestions.length === 0 ? (
+                      ) : destinationSuggestionsToShow.length === 0 ? (
                         <li className="px-4 py-3 text-base text-slate-500">No places found. Try another search.</li>
                       ) : (
-                        destinationSuggestions.map((s, i) => (
+                        destinationSuggestionsToShow.map((s, i) => (
                           <li
                             key={`${s.label}-${i}`}
                             role="option"
@@ -300,6 +334,8 @@ export default function PlanPage() {
                             onMouseDown={(e) => {
                               e.preventDefault();
                               setForm((prev) => ({ ...prev, destination: s.label }));
+                              suppressNextDestinationFetchRef.current = true;
+                              destinationQueryRef.current = s.label;
                               setDestinationSuggestionsOpen(false);
                               setDestinationSuggestions([]);
                             }}
@@ -342,10 +378,10 @@ export default function PlanPage() {
                     >
                       {startingSuggestionsLoading ? (
                         <li className="px-4 py-3 text-base text-slate-400">Searching…</li>
-                      ) : startingSuggestions.length === 0 ? (
+                      ) : startingSuggestionsToShow.length === 0 ? (
                         <li className="px-4 py-3 text-base text-slate-500">No places found. Try another search.</li>
                       ) : (
-                        startingSuggestions.map((s, i) => (
+                        startingSuggestionsToShow.map((s, i) => (
                           <li
                             key={`${s.label}-${i}`}
                             role="option"
@@ -353,6 +389,8 @@ export default function PlanPage() {
                             onMouseDown={(e) => {
                               e.preventDefault();
                               setForm((prev) => ({ ...prev, startingLocation: s.label }));
+                              suppressNextStartingFetchRef.current = true;
+                              startingQueryRef.current = s.label;
                               setStartingSuggestionsOpen(false);
                               setStartingSuggestions([]);
                             }}

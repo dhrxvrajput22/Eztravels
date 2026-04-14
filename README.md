@@ -69,6 +69,34 @@ Visit `http://localhost:3000` in your browser.
   - Stacked layout on mobile
   - Two-column layout (form + itinerary) on larger screens
 
+## Greedy itinerary optimizer (budget + time)
+
+There is also a classic **greedy** optimizer implementation at `src/lib/itineraryOptimizer.ts` that can select places under **budget \(B\)** and **time \(T\)**:
+
+- **Score**: \(score = rating \cdot w_1 - cost \cdot w_2 - distance \cdot w_3\)
+- **Sort** places by score (descending)
+- **Pick greedily** while `totalCost ≤ B` and `totalTime ≤ T`
+- **Bucket** into **Morning / Afternoon / Evening**
+
+Example:
+
+```ts
+import { optimizeItineraryGreedy } from "@/lib/itineraryOptimizer";
+
+const result = optimizeItineraryGreedy({
+  places: [
+    { name: "Museum", cost: 10, durationHours: 2, rating: 4.6, distanceFromCenterKm: 1.2 },
+    { name: "Fort", cost: 0, durationHours: 1.5, rating: 4.4, distanceFromCenterKm: 3.1 },
+  ],
+  totalBudget: 20,
+  totalTimeHours: 6,
+  weights: { rating: 1.0, cost: 0.6, distance: 0.4 },
+});
+
+console.log(result.selected);
+console.log(result.itinerary);
+```
+
 ## Production notes
 
 - In-memory cache resets on server restart; for production, consider Redis or a database.
